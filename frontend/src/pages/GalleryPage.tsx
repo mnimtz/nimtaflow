@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useMemo } from 'react'
 import { useInfiniteQuery, useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { LayoutGrid, Sparkles, Search, X, Heart, Archive, Trash2, Calendar, CalendarRange, Minus, Plus, Rows3, Columns3, FolderPlus, Play } from 'lucide-react'
-import { api, thumbUrl, type Photo, type PhotoStats } from '../lib/api'
+import { api, getToken, thumbUrl, type Photo, type PhotoStats } from '../lib/api'
 import Gallery, { type LayoutMode } from '../components/gallery/Gallery'
 import GalleryLightbox from '../components/gallery/GalleryLightbox'
 import DateScrubber from '../components/gallery/DateScrubber'
@@ -9,6 +9,7 @@ import FilterPanel, { DEFAULT_FILTERS, type Filters } from '../components/galler
 import { Modal, useToast } from '../components/ui/dialogs'
 import { useT } from '../i18n'
 import { useAssistant } from '../store/assistant'
+import { UploadButton } from '../components/UploadDropzone'
 
 type ViewMode = 'grid' | 'memories'
 
@@ -183,6 +184,12 @@ export default function GalleryPage() {
     enabled: viewMode === 'grid',
   })
 
+
+  const { data: me } = useQuery<{ role: string; access_config?: Record<string, any> | null }>({
+    queryKey: ['me'], queryFn: () => api.get('/auth/me').then(r => r.data),
+    enabled: !!getToken(), retry: false, staleTime: 300_000,
+  })
+  const canUpload = !me || me.role === 'admin' || (me.access_config?.allow_upload ?? true)
 
   const { data: stats } = useQuery<PhotoStats>({
     queryKey: ['photo-stats'],
@@ -417,6 +424,8 @@ export default function GalleryPage() {
         )}
 
         <div className="flex-1" />
+
+        {canUpload && <UploadButton />}
 
         {stats && viewMode === 'grid' && total > 0 && (
           <span className="text-xs text-gray-400 hidden md:block">
