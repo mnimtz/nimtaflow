@@ -18,9 +18,10 @@ import { setup } from './strings/setup'
 import { login } from './strings/login'
 import { dashboard } from './strings/dashboard'
 import { misc } from './strings/misc'
+import { upload } from './strings/upload'
 
 export const BUNDLES = [
   common, nav, settings, people, gallery, trips, profile, relationships,
   highlights, chat, albums, search, pipeline, leitstand, share, map,
-  setup, login, dashboard, misc,
+  setup, login, dashboard, misc, upload,
 ]

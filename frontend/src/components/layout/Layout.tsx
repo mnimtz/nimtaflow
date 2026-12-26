@@ -8,6 +8,7 @@ import { api, getToken, clearTokens } from '../../lib/api'
 import { useT } from '../../i18n'
 import LanguageSwitcher from '../LanguageSwitcher'
 import FloatingAssistant from '../FloatingAssistant'
+import UploadDropzone from '../UploadDropzone'
 import clsx from 'clsx'
 
 function UserBadge() {
@@ -235,6 +236,9 @@ export default function Layout() {
 
       {/* Ambient-KI-Assistent — schwebt überall, filtert die Galerie auf die Antwort */}
       <FloatingAssistant />
+
+      {/* Drop photos anywhere in the app to upload them */}
+      <UploadDropzone enabled={allow('allow_upload')} />
     </div>
   )
 }

@@ -8,6 +8,7 @@ Key design decisions:
 - Consistent snake_case JSON, ISO-8601 dates
 - All responses include X-PhotoFlow-Version header
 """
+import asyncio
 import hashlib
 import os
 import shutil
@@ -522,8 +523,9 @@ async def sync_v1(
 class UploadResult(BaseModel):
     id: Optional[int]
     filename: str
-    status: str          # "accepted" | "duplicate" | "error"
+    status: str          # "accepted" | "duplicate" | "unsupported" | "error: <reason>"
     duplicate_of: Optional[int] = None
+    trashed: bool = False   # duplicate of a photo that is currently in the trash
 
 
 def _unique_path(directory: Path, filename: str) -> Path:
@@ -560,6 +562,8 @@ async def upload_photos(
     # photos_path mount. No hardcoded "/photos" assumption.
     from app.models.source import PhotoSource
     from app.core.config import get_settings
+    from app.services.processing.exif import extract_exif
+    from app.services.processing.scanner import SUPPORTED_EXTENSIONS
     default_dir = settings.get("upload.default_dir")
     if not default_dir:
         # Prefer the SHORTEST enabled source root (the top-level mount, e.g. /photos)
@@ -576,14 +580,29 @@ async def upload_photos(
     results: List[UploadResult] = []
     for upload in files:
         try:
+            # Only file types the scanner and thumbnailer can handle. Clients that send
+            # no extension at all are accepted on an image/video content type.
+            ext = Path(upload.filename or "").suffix.lower()
+            if (ext not in SUPPORTED_EXTENSIONS if ext
+                    else not (upload.content_type or "").startswith(("image/", "video/"))):
+                results.append(UploadResult(id=None, filename=upload.filename or "unknown",
+                                            status="unsupported"))
+                continue
+
             content = await upload.read()
             file_hash = hashlib.sha256(content).hexdigest()
 
-            existing = await db.scalar(select(Photo.id).where(Photo.file_hash == file_hash))
+            # A photo whose file vanished from disk (is_missing) is no duplicate: the
+            # upload is how the user brings it back.
+            existing = (await db.execute(
+                select(Photo.id, Photo.is_trashed)
+                .where(Photo.file_hash == file_hash, Photo.is_missing == False)  # noqa: E712
+                .order_by(Photo.is_trashed).limit(1)
+            )).first()
             if existing:
                 results.append(UploadResult(
-                    id=existing, filename=upload.filename or "unknown",
-                    status="duplicate", duplicate_of=existing,
+                    id=existing.id, filename=upload.filename or "unknown",
+                    status="duplicate", duplicate_of=existing.id, trashed=bool(existing.is_trashed),
                 ))
                 continue
 
@@ -597,8 +616,14 @@ async def upload_photos(
             mime = upload.content_type or mimetypes.guess_type(str(dest))[0] or "application/octet-stream"
             is_video = mime.startswith("video/")
 
+            # Screenshots and pasted pictures carry no capture date; date them by their
+            # upload instead of leaving them under "Unknown date". Decided here because
+            # the worker cannot tell an upload from a scanned file.
+            taken_at = (await asyncio.to_thread(extract_exif, str(dest))).taken_at or now
+
             photo = Photo(
                 path=str(dest),
+                taken_at=taken_at,
                 filename=dest.name,
                 file_hash=file_hash,
                 file_size=len(content),
@@ -606,8 +631,10 @@ async def upload_photos(
                 is_video=is_video,
                 status=PhotoStatus.pending,
             )
-            db.add(photo)
-            await db.flush()
+            # Savepoint: a failing row must not take the rest of the batch with it.
+            async with db.begin_nested():
+                db.add(photo)
+                await db.flush()
             results.append(UploadResult(id=photo.id, filename=photo.filename, status="accepted"))
 
         except Exception as e:

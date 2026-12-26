@@ -24,7 +24,8 @@ and enriches your library with local or cloud AI. Web app **and** a native iOS c
 - **NimtaFlow** rebrand (web + iOS, gold branding).
 - **Bilingual UI (DE/EN)** — automatic browser-language detection + a manual in-app switcher; the
   whole web UI is translated.
-- **In-app upload** — upload photos/videos from the iOS app (manual + optional auto-upload from a
+- **In-app upload** — upload photos/videos in the web app (drag & drop, button or Ctrl+V)
+  or from the iOS app (manual + optional auto-upload from a
   chosen date). Each upload is filed into the **uploader's own** `Upload/YYYY/MM/` tree, so uploads
   never mix between users and stay private to that user.
 - **Per-user access** — restrict a user to specific folders/persons/date ranges + feature flags
