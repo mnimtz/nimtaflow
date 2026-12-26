@@ -104,14 +104,21 @@ async def list_ollama_models(base_url: str = Query("http://localhost:11434")):
         except Exception as e:
             raise HTTPException(503, f"Cannot reach Ollama at {base_url}: {e}")
 
-    VISION_HINTS = {"llava", "bakllava", "moondream", "minicpm", "cogvlm", "internvl", "phi3-vision"}
+    VISION_HINTS = {
+        "llava", "bakllava", "moondream", "minicpm", "cogvlm", "internvl",
+        "phi3-vision", "llama3.2-vision",
+        "qwen2-vl", "qwen2.5vl", "qwen2.5-vl", "qwen3-vl",
+    }
     EMBED_HINTS = {"embed", "nomic", "mxbai", "snowflake", "all-minilm"}
 
     models = []
     for m in r.json().get("models", []):
         mid = m.get("name", "")
         base = mid.split(":")[0].lower()
-        is_vision = any(h in base for h in VISION_HINTS)
+        tag = mid.partition(":")[2].lower()
+        # Gemma 3 has vision except for its small text-only variants (270m, 1b).
+        is_gemma3_vision = base.rsplit("/", 1)[-1] == "gemma3" and not tag.startswith(("270m", "1b"))
+        is_vision = any(h in base for h in VISION_HINTS) or is_gemma3_vision
         is_embed = any(h in base for h in EMBED_HINTS)
         size = m.get("size", 0)
         size_gb = f"{size / 1e9:.1f}GB" if size else ""
