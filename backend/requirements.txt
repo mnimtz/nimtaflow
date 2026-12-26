@@ -5,6 +5,7 @@ alembic==1.13.2
 asyncpg==0.29.0
 pgvector==0.3.2
 celery==5.4.0
+kombu==5.4.2  # celery 5.4 allows any 5.x, but kombu 5.7 needs redis >= 6.1 and no worker starts
 redis==5.0.7
 pillow==10.2.0
 pillow-heif==0.17.0
