@@ -68,6 +68,9 @@ services:
       # das Heimnetz nicht). iOS-App übergibt ?subnet= ab v1.7; als Fallback hier.
       ADB_SUBNET: "192.168.0"
 
+  # AI worker. "gpu" is only the queue name: Ollama and Gemini are called over HTTP
+  # and faces run on the CPU, so no GPU is needed. For an NVIDIA GPU, add
+  # docker-compose.gpu.yml.
   worker:
     build: ./backend
     image: photoflow-app:latest
@@ -78,7 +81,6 @@ services:
     # face detection). Scans/thumbnails run on worker-cpu so they never wait.
     command: ["celery", "-A", "app.worker.celery_app", "worker", "-Q", "gpu", "--loglevel=${LOG_LEVEL:-info}", "-c", "${WORKER_CONCURRENCY:-1}", "--max-tasks-per-child=50"]
     restart: unless-stopped
-    runtime: nvidia          # GPU (RTX 2080) for the AI/face workers
     # Safety net: a host without enough RAM/GPU that tried to load the 11 GB Qwen
     # VLM OOM-killed the box. The local VLM is now disabled here (PHOTOFLOW_LOCAL_VLM
     # below — the Asus agent keeps it); this caps the worker so it can never starve
@@ -119,14 +121,10 @@ services:
       OMP_NUM_THREADS: "4"
       OPENBLAS_NUM_THREADS: "4"
       MKL_NUM_THREADS: "4"
-      NVIDIA_VISIBLE_DEVICES: all
-      NVIDIA_DRIVER_CAPABILITIES: compute,utility
       # The 8 GB card is filled by the VLM (Qwen-3B ~6 GB). Keep InsightFace face
       # detection on CPU so the two don't fight for VRAM (→ CUDA OOM). Identical
       # embeddings, just ~1-2 s slower per image.
       FACE_DEVICE: cpu
-      # Reduce CUDA fragmentation OOMs ("tried to allocate 44 MiB, 8 MiB free").
-      PYTORCH_CUDA_ALLOC_CONF: expandable_segments:True
       # Run as root so local AI XMP write-back can modify the root-owned library.
       PHOTOFLOW_USER: root
 

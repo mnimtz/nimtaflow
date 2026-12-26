@@ -197,11 +197,11 @@ celery-beat ─▶ watch_sources (60s) ─▶ re-scan due sources       │  wor
                                                                 │
             process_photo ─▶ exif + thumbnails (s/m/l) ─────────┘
                     └─▶ ai_photo ─▶ description · tags · embedding · faces  ◀── gpu queue
-                                                                                worker (×1, CUDA)
+                                                                                worker (×1, CUDA optional)
 ```
 
 - **worker-cpu** (concurrency 4, no GPU): scanning, thumbnails, clustering, metadata.
-- **worker** (concurrency 1, `runtime: nvidia`): the VLM + face detection — exactly one 3B model copy fits the 8 GB card.
+- **worker** (concurrency 1, GPU optional via `docker-compose.gpu.yml`): the VLM + face detection — exactly one 3B model copy fits the 8 GB card.
 
 ## 🛰️ Remote GPU worker
 
@@ -237,6 +237,14 @@ PHOTOFLOW_SERVER=http://<server>:8090 PHOTOFLOW_REMOTE_TOKEN=<token> \
 git clone https://github.com/mnimtz/nimtaflow.git && cd nimtaflow
 cp .env.example .env   # set DB_PASSWORD, SECRET_KEY, PHOTOS_PATH, PORT
 docker compose up -d --build
+```
+
+This needs no GPU. Ollama can run on another machine: enter its address (for
+example `http://192.168.1.50:11434`) in the AI settings. To give the AI worker
+an NVIDIA GPU in this host:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.gpu.yml up -d --build
 ```
 
 UI: `http://<host>:8090`  ·  API docs: `http://<host>:8090/api/docs`

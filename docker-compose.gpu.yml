@@ -1,0 +1,18 @@
+# NVIDIA GPU for the AI worker, for hosts that have one:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.gpu.yml up -d --build
+#
+# To make plain `docker compose` commands use it, add this to .env:
+#
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.gpu.yml
+#
+# COMPOSE_FILE replaces the default file list, so if you also have a
+# docker-compose.override.yml, append `:docker-compose.override.yml`.
+services:
+  worker:
+    runtime: nvidia
+    environment:
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+      # Reduce CUDA fragmentation OOMs ("tried to allocate 44 MiB, 8 MiB free").
+      PYTORCH_CUDA_ALLOC_CONF: expandable_segments:True
